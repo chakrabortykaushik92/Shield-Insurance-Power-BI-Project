@@ -230,62 +230,38 @@ These metrics help identify short-term changes in revenue performance and custom
 
 ## Calculated Columns
 
-### Customer Age
+# DAX Measures
 
-```DAX
-age =
-DATEDIFF(
-    dim_customer[dob],
-    TODAY(),
-    YEAR
-)
-```
-
-### Customer Age Group
-
-```DAX
-age_group =
-SWITCH(
-    TRUE(),
-    dim_customer[age] >= 18 && dim_customer[age] <= 24, "18-24",
-    dim_customer[age] >= 25 && dim_customer[age] <= 30, "25-30",
-    dim_customer[age] >= 31 && dim_customer[age] <= 40, "31-40",
-    dim_customer[age] >= 41 && dim_customer[age] <= 50, "41-50",
-    dim_customer[age] >= 51 && dim_customer[age] <= 65, "51-65",
-    dim_customer[age] > 65, "65+",
-    "Other"
-)
-```
-
-### Settlement Percentage
-
-```DAX
-settlement_in_decimal =
-RELATED(fact_settlements[settlement %])
-```
-
----
-
-# 📊 Core Measures
+## 1. Base Measures
 
 ### Total Customers
-
-```DAX
+```dax
 total_customer =
 DISTINCTCOUNT(dim_customer[customer_code])
 ```
 
 ### Total Revenue
-
-```DAX
+```dax
 total_revenue =
 SUM(fact_premiums[final_premium_amt(INR)])
 ```
 
-### Customer Change %
+---
 
-```DAX
-customer_chg % =
+## 2. Month-over-Month (MoM) Analysis
+
+### Customers – Previous Month
+```dax
+customer_lastmonth =
+CALCULATE(
+    [total_customer],
+    PREVIOUSMONTH(dim_date[date])
+)
+```
+
+### Customer Change %
+```dax
+customer_change % =
 DIVIDE(
     [total_customer] - [customer_lastmonth],
     [customer_lastmonth],
@@ -293,94 +269,18 @@ DIVIDE(
 )
 ```
 
-### Previous Month Customers
-
-```DAX
-customer_lastmonth =
+### Revenue – Previous Month
+```dax
+revenue_lastmonth =
 CALCULATE(
-    [total_customer],
-    DATEADD(dim_date[date], -1, MONTH)
+    [total_revenue],
+    PREVIOUSMONTH(dim_date[date])
 )
-```
-
-### Daily Customer Growth Rate
-
-```DAX
-daily_customer_growth_rate =
-VAR previous_day_customer_count =
-    CALCULATE(
-        [total_customer],
-        DATEADD(dim_date[date], -1, DAY)
-    )
-RETURN
-    DIVIDE(
-        [total_customer] - previous_day_customer_count,
-        previous_day_customer_count,
-        0
-    )
-```
-
-### Daily Revenue Growth Rate
-
-```DAX
-daily_revenue_growth_rate =
-VAR previous_day_revenue =
-    CALCULATE(
-        [total_revenue],
-        DATEADD(dim_date[date], -1, DAY)
-    )
-RETURN
-    DIVIDE(
-        [total_revenue] - previous_day_revenue,
-        previous_day_revenue,
-        0
-    )
-```
-
-### Expected Settlement
-
-```DAX
-excepted_settlement =
-ROUND(
-    SUMX(
-        fact_premiums,
-        fact_premiums[final_premium_amt(INR)]
-            * (1 + RELATED(dim_customer[settlement_in_decimal]))
-    ),
-    0
-)
-```
-
-### Latest Day Customer Count
-
-```DAX
-latest_day_customer =
-VAR maxdate =
-    MAX(dim_date[date])
-RETURN
-    CALCULATE(
-        [total_customer],
-        dim_date[date] = maxdate
-    )
-```
-
-### Latest Day Revenue
-
-```DAX
-latest_day_revenue =
-VAR maxdate =
-    MAX(dim_date[date])
-RETURN
-    CALCULATE(
-        [total_revenue],
-        dim_date[date] = maxdate
-    )
 ```
 
 ### Revenue Change %
-
-```DAX
-revenue_chg % =
+```dax
+revenue_change % =
 DIVIDE(
     [total_revenue] - [revenue_lastmonth],
     [revenue_lastmonth],
@@ -388,19 +288,80 @@ DIVIDE(
 )
 ```
 
-### Previous Month Revenue
+---
 
-```DAX
-revenue_lastmonth =
+## 3. Daily Customer & Revenue Analysis
+
+### Daily Customer Growth (DCG)
+```dax
+DCG =
+VAR Date_Count =
+    DISTINCTCOUNT(dim_date[date])
+RETURN
+    DIVIDE(
+        [total_customer],
+        Date_Count,
+        0
+    )
+```
+
+### Last Month's Daily Customer Growth
+```dax
+LM_DCG =
 CALCULATE(
-    [total_revenue],
-    DATEADD(dim_date[date], -1, MONTH)
+    [DCG],
+    PREVIOUSMONTH(dim_date[date])
 )
 ```
 
-### Revenue Share by Age Group
+### Daily Customer Growth Change %
+```dax
+DCG_change_% =
+DIVIDE(
+    [DCG] - [LM_DCG],
+    [LM_DCG],
+    0
+)
+```
 
-```DAX
+### Daily Revenue Growth (DRG)
+```dax
+DRG =
+VAR Date_Count =
+    DISTINCTCOUNT(dim_date[date])
+RETURN
+    DIVIDE(
+        [total_revenue],
+        Date_Count,
+        0
+    )
+```
+
+### Last Month's Daily Revenue Growth
+```dax
+LM_DRG =
+CALCULATE(
+    [DRG],
+    PREVIOUSMONTH(dim_date[date])
+)
+```
+
+### Daily Revenue Growth Change %
+```dax
+DRG_change_% =
+DIVIDE(
+    [DRG] - [LM_DRG],
+    [LM_DRG],
+    0
+)
+```
+
+---
+
+## 4. Revenue Analysis by Customer Age Group
+
+### Revenue Share by Age Group
+```dax
 revenue_share_by_age_group =
 DIVIDE(
     [total_revenue],
@@ -413,6 +374,43 @@ DIVIDE(
 ```
 
 ---
+
+## 5. Expected Settlement Calculation
+
+```dax
+excepted_settlement =
+ROUND(
+    SUMX(
+        fact_premiums,
+        fact_premiums[final_premium_amt(INR)]
+            * (
+                1 + RELATED(dim_customer[settlement_in_decimal])
+            )
+    ),
+    0
+)
+```
+
+---
+
+## 6. Dynamic Metric Selection
+
+### Selected Value
+```dax
+Selected Value =
+VAR SelectedMetric =
+    SELECTEDVALUE(
+        'Customer/Revenue Parameter'[Parameter Fields]
+    )
+RETURN
+    IF(
+        ISBLANK(SelectedMetric),
+        [total_revenue],
+        SelectedMetric
+    )
+```
+
+This measure dynamically displays the selected metric based on the Customer/Revenue Field Parameter selection. If no metric is selected, it defaults to Total Revenue.
 
 # 📈 Dashboard Features
 
