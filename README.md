@@ -487,7 +487,7 @@ Additional slicers allow users to dynamically analyze the data by:
 
 ### Age Group Analysis
 
-![image alt](https://github.com/chakrabortykaushik92/Shield-Insurance-Power-BI-Project/blob/2b2d085e76821be5aba54b42ade7f7f16cbd1391/images/age-group-analysis.png)
+![image alt](https://github.com/chakrabortykaushik92/Shield-Insurance-Power-BI-Project/blob/81f5914d01273253b046fc6e131554eb9bcff6bf/images/age-group-analysis.png)
 
 
 ### Info
